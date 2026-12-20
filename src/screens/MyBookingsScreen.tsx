@@ -18,6 +18,7 @@ import * as Location from 'expo-location';
 import StatusView from '@/components/StatusView';
 import { useBookings } from '@/hooks/useBookings';
 import { BookingWithSession } from '@/services/bookingsApi';
+import { hasConflict } from '@/utils/hasConflict';
 
 const CHECK_IN_RADIUS = 200;
 
@@ -166,6 +167,11 @@ const MyBookingsScreen = () => {
   }) => {
     const session = item.sessions;
     const isCheckingIn = checkingInId === item.id;
+    const hasScheduleConflict = hasConflict(
+      session,
+      bookings,
+      item.id,
+    );
 
     return (
       <View style={styles.bookingCard}>
@@ -180,10 +186,20 @@ const MyBookingsScreen = () => {
             </Text>
           </View>
 
-          <View style={styles.bookedBadge}>
-            <Text style={styles.bookedText}>
-              {item.checked_in ? 'Checked In' : 'Booked'}
-            </Text>
+          <View style={styles.badgeContainer}>
+            <View style={styles.bookedBadge}>
+              <Text style={styles.bookedText}>
+                {item.checked_in ? 'Checked In' : 'Booked'}
+              </Text>
+            </View>
+
+            {hasScheduleConflict && (
+              <View style={styles.conflictBadge}>
+                <Text style={styles.conflictBadgeText}>
+                  Conflict
+                </Text>
+              </View>
+            )}
           </View>
         </View>
 
@@ -362,6 +378,24 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#6B7280',
     marginTop: 4,
+  },
+
+  badgeContainer: {
+    alignItems: 'flex-end',
+    gap: 6,
+  },
+
+  conflictBadge: {
+    backgroundColor: '#FEE2E2',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 20,
+  },
+
+  conflictBadgeText: {
+    color: '#B91C1C',
+    fontSize: 11,
+    fontWeight: 'bold',
   },
 
   bookedBadge: {

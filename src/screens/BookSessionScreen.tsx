@@ -21,6 +21,7 @@ import StatusView from '@/components/StatusView';
 
 import { useSessions } from '@/hooks/useSessions';
 import { useBookings } from '@/hooks/useBookings';
+import { hasConflict } from '@/utils/hasConflict';
 
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/types';
@@ -186,6 +187,7 @@ const BookSessionScreen: React.FC<Props> = ({
   const {
     bookSession,
     bookingLoading,
+    bookings,
   } = useBookings();
 
   const [studentId, setStudentId] = useState('');
@@ -197,6 +199,10 @@ const BookSessionScreen: React.FC<Props> = ({
   const session = sessions.find(
     (item) => item.id === route.params.sessionId,
   );
+
+  const hasScheduleConflict = session
+    ? hasConflict(session, bookings)
+    : false;
 
   const handleBooking = async () => {
     let valid = true;
@@ -359,6 +365,18 @@ const BookSessionScreen: React.FC<Props> = ({
             Please provide accurate information before submitting.
           </Text>
 
+          {hasScheduleConflict && (
+            <View style={styles.conflictWarning}>
+              <Text style={styles.conflictWarningTitle}>
+                ⚠ Schedule Conflict Detected
+              </Text>
+              <Text style={styles.conflictWarningText}>
+                You already have another tutoring session scheduled
+                during this time. Please review your bookings.
+              </Text>
+            </View>
+          )}
+
           <Text style={styles.reminderNote}>
             A local notification will remind you 30 minutes before your tutoring session.
           </Text>
@@ -438,6 +456,28 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: '#6B7280',
     marginBottom: 10,
+  },
+
+  conflictWarning: {
+    backgroundColor: '#FEF2F2',
+    borderColor: '#DC2626',
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 12,
+    marginBottom: 15,
+  },
+
+  conflictWarningTitle: {
+    color: '#B91C1C',
+    fontSize: 13,
+    fontWeight: 'bold',
+    marginBottom: 5,
+  },
+
+  conflictWarningText: {
+    color: '#991B1B',
+    fontSize: 12,
+    lineHeight: 18,
   },
 
   reminderNote: {
