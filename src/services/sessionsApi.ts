@@ -1,14 +1,31 @@
-import { sessions } from "@/data/sessions";
-import { TutorSession } from "@/types/tutoring";
+
+import { supabase } from '@/services/supabase';
+import { TutorSession } from '@/types/tutoring';
 
 export const getSessions = async (): Promise<TutorSession[]> => {
-    return sessions;
+  const { data, error } = await supabase
+    .from('sessions')
+    .select('*');
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return (data ?? []) as TutorSession[];
 };
 
-export const getSessionsById = async (
-    id: number,
+export const getSessionById = async (
+  id: number,
 ): Promise<TutorSession | undefined> => {
-    const allSessions = await getSessions();
+  const { data, error } = await supabase
+    .from('sessions')
+    .select('*')
+    .eq('id', id)
+    .maybeSingle();
 
-    return allSessions.find((session) => session.id === id);
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return data as TutorSession | undefined;
 };
