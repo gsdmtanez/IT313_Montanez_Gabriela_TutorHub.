@@ -13,19 +13,164 @@ import {
 
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import * as Notifications from 'expo-notifications';
+
 import FormField from '@/components/FormField';
 import PrimaryButton from '@/components/PrimaryButton';
 import StatusView from '@/components/StatusView';
 
 import { useSessions } from '@/hooks/useSessions';
+import { useBookings } from '@/hooks/useBookings';
 
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/types';
+
+// Display notifications while the app is open
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+});
 
 type Props = NativeStackScreenProps<
   RootStackParamList,
   'BookSession'
 >;
+
+// Convert weekday names into JavaScript weekday numbers
+const weekdayNumbers: Record<string, number> = {
+  Sun: 0,
+  Mon: 1,
+  Tue: 2,
+  Wed: 3,
+  Thu: 4,
+  Fri: 5,
+  Sat: 6,
+};
+
+// Calculate the next occurrence of the tutoring session
+const getNextSessionDate = (
+  day: string,
+  startTime: string,
+): Date | null => {
+  const targetDay = weekdayNumbers[day];
+
+  if (targetDay === undefined) {
+    return null;
+  }
+
+  const [hours, minutes] = startTime.split(':').map(Number);
+
+  if (
+    !Number.isInteger(hours) ||
+    !Number.isInteger(minutes) ||
+    hours < 0 ||
+    hours > 23 ||
+    minutes < 0 ||
+    minutes > 59
+  ) {
+    return null;
+  }
+
+  const now = new Date();
+  const sessionDate = new Date(now);
+
+  let daysUntilSession =
+    (targetDay - now.getDay() + 7) % 7;
+
+  sessionDate.setDate(
+    now.getDate() + daysUntilSession,
+  );
+
+  sessionDate.setHours(hours, minutes, 0, 0);
+
+  // If today's session time has already passed,
+  // schedule for the following week.
+  if (sessionDate <= now) {
+    daysUntilSession += 7;
+    sessionDate.setDate(
+      now.getDate() + daysUntilSession,
+    );
+    sessionDate.setHours(hours, minutes, 0, 0);
+  }
+
+  return sessionDate;
+};
+
+// Schedule a notification 30 minutes before the session
+const scheduleSessionReminder = async (
+  subject: string,
+  day: string,
+  startTime: string,
+): Promise<'scheduled' | 'tooSoon' | 'denied' | 'unavailable'> => {
+  try {
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync(
+        'tutorhub-reminders',
+        {
+          name: 'Tutoring Reminders',
+          importance: Notifications.AndroidImportance.HIGH,
+          sound: 'default',
+        },
+      );
+    }
+
+    let permission = await Notifications.getPermissionsAsync();
+
+    if (!permission.granted) {
+      permission = await Notifications.requestPermissionsAsync();
+    }
+
+    if (!permission.granted) {
+      return 'denied';
+    }
+
+    const sessionDate = getNextSessionDate(day, startTime);
+
+    if (!sessionDate) {
+      return 'unavailable';
+    }
+
+    const reminderDate = new Date(
+      sessionDate.getTime() - 30 * 60 * 1000,
+    );
+
+    // Do not schedule a reminder if the 30-minute
+    // reminder time has already passed.
+    if (reminderDate <= new Date()) {
+      return 'tooSoon';
+    }
+
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: 'TutorHub Session Reminder',
+        body: `Your ${subject} tutoring session starts in 30 minutes. Get ready!`,
+        sound: 'default',
+        data: {
+          subject,
+          sessionDate: sessionDate.toISOString(),
+        },
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DATE,
+        date: reminderDate,
+        channelId: 'tutorhub-reminders',
+      },
+    });
+
+    return 'scheduled';
+  } catch (notificationError) {
+    console.error(
+      'Unable to schedule reminder:',
+      notificationError,
+    );
+
+    return 'unavailable';
+  }
+};
 
 const BookSessionScreen: React.FC<Props> = ({
   route,
@@ -38,19 +183,22 @@ const BookSessionScreen: React.FC<Props> = ({
     refreshSessions,
   } = useSessions();
 
+  const {
+    bookSession,
+    bookingLoading,
+  } = useBookings();
+
   const [studentId, setStudentId] = useState('');
   const [topic, setTopic] = useState('');
 
   const [studentIdError, setStudentIdError] = useState('');
   const [topicError, setTopicError] = useState('');
 
-  const [bookingLoading, setBookingLoading] = useState(false);
-
   const session = sessions.find(
     (item) => item.id === route.params.sessionId,
   );
 
-  const handleBooking = () => {
+  const handleBooking = async () => {
     let valid = true;
 
     setStudentIdError('');
@@ -70,27 +218,63 @@ const BookSessionScreen: React.FC<Props> = ({
       valid = false;
     }
 
-    if (!valid) {
+    if (!valid || !session) {
       return;
     }
 
-    setBookingLoading(true);
+    try {
+      // Save booking to Supabase
+      await bookSession({
+        session_id: session.id,
+        student_id: studentId,
+        topic: topic.trim(),
+      });
 
-    // Temporary confirmation only.
-    // Actual Supabase booking will be implemented later.
+      // Schedule the local reminder after booking succeeds
+      const reminderResult = await scheduleSessionReminder(
+        session.subject,
+        session.day,
+        session.start_time,
+      );
 
-    setBookingLoading(false);
+      let message = `You have successfully booked ${session.subject}.`;
 
-    Alert.alert(
-      'Booking Successful',
-      `Your booking request for ${session?.subject} has been completed.`,
-      [
-        {
-          text: 'OK',
-          onPress: () => navigation.goBack(),
-        },
-      ],
-    );
+      if (reminderResult === 'scheduled') {
+        message +=
+          '\n\nA reminder has been scheduled for 30 minutes before your session.';
+      } else if (reminderResult === 'denied') {
+        message +=
+          '\n\nYour booking is confirmed, but notification permission was not granted. You can enable notifications in your device settings.';
+      } else if (reminderResult === 'tooSoon') {
+        message +=
+          '\n\nYour session is less than 30 minutes away, so no reminder was scheduled.';
+      } else {
+        message +=
+          '\n\nYour booking is confirmed, but a reminder could not be scheduled.';
+      }
+
+      Alert.alert(
+        'Booking Successful',
+        message,
+        [
+          {
+            text: 'View My Bookings',
+            onPress: () => {
+              navigation.navigate('AppTabs', {
+                screen: 'MyBookings',
+              });
+            },
+          },
+        ],
+      );
+    } catch (bookingError) {
+      Alert.alert(
+        'Booking Failed',
+        bookingError instanceof Error
+          ? bookingError.message
+          : 'Unable to complete your booking. Please try again.',
+      );
+    }
   };
 
   if (sessionsLoading) {
@@ -175,6 +359,10 @@ const BookSessionScreen: React.FC<Props> = ({
             Please provide accurate information before submitting.
           </Text>
 
+          <Text style={styles.reminderNote}>
+            A local notification will remind you 30 minutes before your tutoring session.
+          </Text>
+
           <PrimaryButton
             title="Book Session"
             onPress={handleBooking}
@@ -249,17 +437,18 @@ const styles = StyleSheet.create({
   note: {
     fontSize: 11,
     color: '#6B7280',
-    marginBottom: 20,
+    marginBottom: 10,
+  },
+
+  reminderNote: {
+    fontSize: 12,
+    color: '#21166B',
+    lineHeight: 18,
+    marginBottom: 15,
   },
 
   submitButton: {
     marginTop: 5,
-  },
-
-  errorMessage: {
-    textAlign: 'center',
-    marginTop: 30,
-    color: '#DC2626',
   },
 });
 
