@@ -13,11 +13,11 @@ import {
 
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import SessionCard from '../components/SessionCard';
-import FilterChip from '../components/FilterChip';
-import StatusView from '../components/StatusView';
+import SessionCard from '@/components/SessionCard';
+import FilterChip from '@/components/FilterChip';
+import StatusView from '@/components/StatusView';
 
-import { sessions } from '../data/sessions';
+import { sessions } from '@/data/sessions';
 
 import {
   CompositeScreenProps,
@@ -34,17 +34,17 @@ import {
 import {
   AppTabParamList,
   RootStackParamList,
-} from '../navigation/types';
+} from '@/navigation/types';
 
 import {
   Category,
   TutorSession,
-} from '../types/tutoring';
+} from '@/types/tutoring';
 
 import {
   filterSessions,
   CategoryFilter,
-} from '../utils/filterSessions';
+} from '@/utils/filterSessions';
 
 type SessionsScreenProps = CompositeScreenProps<
   BottomTabScreenProps<AppTabParamList, 'Sessions'>,

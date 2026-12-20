@@ -5,11 +5,11 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 
 import { Ionicons } from '@expo/vector-icons';
 
-import { AppTabParamList } from './types';
+import { AppTabParamList } from '@/navigation/types';
 
-import SessionsScreen from '../screens/SessionsScreen';
-import MyBookingsScreen from '../screens/MyBookingsScreen';
-import ProfileScreen from '../screens/ProfileScreen';
+import SessionsScreen from '@/screens/SessionsScreen';
+import MyBookingsScreen from '@/screens/MyBookingsScreen';
+import ProfileScreen from '@/screens/ProfileScreen';
 
 const Tab = createBottomTabNavigator<AppTabParamList>();
 

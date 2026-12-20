@@ -7,7 +7,7 @@ import {
   StyleSheet,
 } from 'react-native';
 
-import PrimaryButton from './PrimaryButton';
+import PrimaryButton from '@/components/PrimaryButton';
 
 type StatusViewProps = {
   type: 'loading' | 'error' | 'empty';

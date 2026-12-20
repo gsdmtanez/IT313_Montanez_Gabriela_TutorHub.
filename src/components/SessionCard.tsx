@@ -8,7 +8,7 @@ import {
   Platform,
 } from 'react-native';
 
-import { TutorSession } from '../types/tutoring';
+import { TutorSession } from '@/types/tutoring';
 
 type SessionCardProps = {
   session: TutorSession;

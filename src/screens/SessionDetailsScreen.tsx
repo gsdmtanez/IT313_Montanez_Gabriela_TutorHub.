@@ -10,15 +10,15 @@ import {
 
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { sessions } from '../data/sessions';
+import { sessions } from '@/data/sessions';
 
-import PrimaryButton from '../components/PrimaryButton';
-import StatusView from '../components/StatusView';
+import PrimaryButton from '@/components/PrimaryButton';
+import StatusView from '@/components/StatusView';
 
-import { TutorSession } from '../types/tutoring';
+import { TutorSession } from '@/types/tutoring';
 
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { RootStackParamList } from '../navigation/types';
+import { RootStackParamList } from '@/navigation/types';
 
 type Props = NativeStackScreenProps<
   RootStackParamList,

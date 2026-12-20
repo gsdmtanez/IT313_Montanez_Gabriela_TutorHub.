@@ -1,4 +1,4 @@
-import { TutorSession } from "../types/tutoring";
+import { TutorSession } from '@/types/tutoring';
 
 export const sessions:
 TutorSession[] = [

@@ -9,7 +9,7 @@ import {
 
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import StatusView from '../components/StatusView';
+import StatusView from '@/components/StatusView';
 
 const MyBookingsScreen = () => {
   return (
