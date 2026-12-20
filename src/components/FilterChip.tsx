@@ -69,4 +69,6 @@ const styles = StyleSheet.create({
   },
 });
 
-export default FilterChip;
+FilterChip.displayName = 'FilterChip';
+
+export default React.memo(FilterChip);

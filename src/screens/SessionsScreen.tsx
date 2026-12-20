@@ -1,5 +1,9 @@
 
-import React, { useMemo, useState } from 'react';
+import React, {
+  useMemo,
+  useState,
+  useCallback,
+} from 'react';
 
 import {
   View,
@@ -100,7 +104,7 @@ const SessionsScreen: React.FC<SessionsScreenProps> = ({
     [sessions, search, selectedCategory],
   );
 
-  const handleRefresh = async () => {
+  const handleRefresh = useCallback(async () => {
     setRefreshing(true);
 
     try {
@@ -108,22 +112,21 @@ const SessionsScreen: React.FC<SessionsScreenProps> = ({
     } finally {
       setRefreshing(false);
     }
-  };
+  }, [refreshSessions]);
 
-  const renderSession = ({
-    item,
-  }: {
-    item: TutorSession;
-  }) => (
-    <SessionCard
-      session={item}
-      booked={bookedSessionIds.has(item.id)}
-      onPress={() =>
-        navigation.navigate('SessionDetails', {
-          sessionId: item.id,
-        })
-      }
-    />
+  const renderSession = useCallback(
+    ({ item }: { item: TutorSession }) => (
+      <SessionCard
+        session={item}
+        booked={bookedSessionIds.has(item.id)}
+        onPress={() =>
+          navigation.navigate('SessionDetails', {
+            sessionId: item.id,
+          })
+        }
+      />
+    ),
+    [bookedSessionIds, navigation],
   );
 
   const listHeader = (
