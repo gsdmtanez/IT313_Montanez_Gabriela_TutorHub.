@@ -175,14 +175,14 @@ const SessionsScreen: React.FC<SessionsScreenProps> = ({
       style={styles.safeArea}
       edges={['top']}
     >
-      {loading && sessions.length === 0 ? (
-        <StatusView type="loading" />
-      ) : error && sessions.length === 0 ? (
+      {error ? (
         <StatusView
-          type="error"
-          message={error}
-          onRetry={refreshSessions}
+            type="error"
+            message={error}
+            onRetry={refreshSessions}
         />
+      ) : loading && sessions.length === 0 ? (
+        <StatusView type="loading" />
       ) : (
         <FlatList
           data={filteredSessions}
