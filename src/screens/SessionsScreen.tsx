@@ -13,12 +13,6 @@ import {
 
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import SessionCard from '@/components/SessionCard';
-import FilterChip from '@/components/FilterChip';
-import StatusView from '@/components/StatusView';
-
-import { sessions } from '@/data/sessions';
-
 import {
   CompositeScreenProps,
 } from '@react-navigation/native';
@@ -31,20 +25,22 @@ import {
   NativeStackScreenProps,
 } from '@react-navigation/native-stack';
 
-import {
-  AppTabParamList,
-  RootStackParamList,
-} from '@/navigation/types';
+import SessionCard from '@/components/SessionCard';
+import FilterChip from '@/components/FilterChip';
+import StatusView from '@/components/StatusView';
 
-import {
-  Category,
-  TutorSession,
-} from '@/types/tutoring';
+import { useSessions } from '@/hooks/useSessions';
+
+import { AppTabParamList, RootStackParamList } from '@/navigation/types';
+
+import { TutorSession } from '@/types/tutoring';
 
 import {
   filterSessions,
   CategoryFilter,
 } from '@/utils/filterSessions';
+
+import { useFilterStore } from '@/store/useFilterStore';
 
 type SessionsScreenProps = CompositeScreenProps<
   BottomTabScreenProps<AppTabParamList, 'Sessions'>,
@@ -63,13 +59,35 @@ const categories: CategoryFilter[] = [
 const SessionsScreen: React.FC<SessionsScreenProps> = ({
   navigation,
 }) => {
-  const [search, setSearch] = useState('');
-  const [selectedCategory, setSelectedCategory] =
-    useState<CategoryFilter>('All');
+  const {
+    sessions,
+    loading,
+    error,
+    refreshSessions,
+  } = useSessions();
+
+  const search = useFilterStore(
+    (state) => state.searchText,
+  );
+
+  const selectedCategory = useFilterStore(
+    (state) => state.selectedCategory,
+  );
+
+  const setSearchText = useFilterStore(
+    (state) => state.setSearchText,
+  );
+
+  const setCategory = useFilterStore(
+    (state) => state.setCategory,
+  );
+
+  const clearFilters = useFilterStore(
+    (state) => state.clearFilters,
+  );
 
   const [refreshing, setRefreshing] = useState(false);
 
-  // Filter the sessions using the utility function
   const filteredSessions = useMemo(
     () =>
       filterSessions(
@@ -77,16 +95,15 @@ const SessionsScreen: React.FC<SessionsScreenProps> = ({
         search,
         selectedCategory,
       ),
-    [search, selectedCategory],
+    [sessions, search, selectedCategory],
   );
 
-  // Pull-to-refresh for the local starter data
-  const handleRefresh = () => {
+  const handleRefresh = async () => {
     setRefreshing(true);
 
-    requestAnimationFrame(() => {
-      setRefreshing(false);
-    });
+    await refreshSessions();
+
+    setRefreshing(false);
   };
 
   const renderSession = ({
@@ -113,10 +130,9 @@ const SessionsScreen: React.FC<SessionsScreenProps> = ({
         Find a peer tutor and improve your skills.
       </Text>
 
-      {/* Search input */}
       <TextInput
         value={search}
-        onChangeText={setSearch}
+        onChangeText={setSearchText}
         placeholder="Search subject or tutor"
         placeholderTextColor="#9CA3AF"
         style={styles.searchInput}
@@ -124,7 +140,6 @@ const SessionsScreen: React.FC<SessionsScreenProps> = ({
         returnKeyType="search"
       />
 
-      {/* Category filters */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -135,15 +150,23 @@ const SessionsScreen: React.FC<SessionsScreenProps> = ({
             key={category}
             label={category}
             selected={selectedCategory === category}
-            onPress={() => setSelectedCategory(category)}
+            onPress={() => setCategory(category)}
           />
         ))}
       </ScrollView>
 
-      {/* Session count */}
-      <Text style={styles.count}>
-        {filteredSessions.length} sessions available
-      </Text>
+      <View style={styles.filterActions}>
+        <Text style={styles.count}>
+          {filteredSessions.length} sessions available
+        </Text>
+
+        <Text
+          onPress={clearFilters}
+          style={styles.clearButton}
+        >
+          Clear
+        </Text>
+      </View>
     </View>
   );
 
@@ -152,31 +175,41 @@ const SessionsScreen: React.FC<SessionsScreenProps> = ({
       style={styles.safeArea}
       edges={['top']}
     >
-      <FlatList
-        data={filteredSessions}
-        renderItem={renderSession}
-        keyExtractor={(item) => item.id.toString()}
-        ListHeaderComponent={listHeader}
-        ListEmptyComponent={
-          <StatusView
-            type="empty"
-            message="No sessions match your search."
-          />
-        }
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={handleRefresh}
-            tintColor="#21166B"
-          />
-        }
-        contentContainerStyle={
-          filteredSessions.length === 0
-            ? styles.emptyList
-            : styles.listContent
-        }
-        keyboardShouldPersistTaps="handled"
-      />
+      {loading && sessions.length === 0 ? (
+        <StatusView type="loading" />
+      ) : error && sessions.length === 0 ? (
+        <StatusView
+          type="error"
+          message={error}
+          onRetry={refreshSessions}
+        />
+      ) : (
+        <FlatList
+          data={filteredSessions}
+          renderItem={renderSession}
+          keyExtractor={(item) => item.id.toString()}
+          ListHeaderComponent={listHeader}
+          ListEmptyComponent={
+            <StatusView
+              type="empty"
+              message="No sessions match your search."
+            />
+          }
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              tintColor="#21166B"
+            />
+          }
+          contentContainerStyle={
+            filteredSessions.length === 0
+              ? styles.emptyList
+              : styles.listContent
+          }
+          keyboardShouldPersistTaps="handled"
+        />
+      )}
     </SafeAreaView>
   );
 };
@@ -221,11 +254,24 @@ const styles = StyleSheet.create({
     paddingVertical: 15,
   },
 
+  filterActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+
   count: {
     fontSize: 12,
     fontWeight: '600',
     color: '#6B7280',
     marginBottom: 5,
+  },
+
+  clearButton: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#21166B',
+    padding: 8,
   },
 
   listContent: {
