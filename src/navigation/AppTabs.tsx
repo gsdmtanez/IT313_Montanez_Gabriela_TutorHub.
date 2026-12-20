@@ -2,7 +2,6 @@
 import React from 'react';
 
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-
 import { Ionicons } from '@expo/vector-icons';
 
 import { AppTabParamList } from '@/navigation/types';
@@ -11,9 +10,15 @@ import SessionsScreen from '@/screens/SessionsScreen';
 import MyBookingsScreen from '@/screens/MyBookingsScreen';
 import ProfileScreen from '@/screens/ProfileScreen';
 
+import { useBookings } from '@/hooks/useBookings';
+
 const Tab = createBottomTabNavigator<AppTabParamList>();
 
 const AppTabs = () => {
+  const { bookings } = useBookings();
+
+  const bookingCount = bookings.length;
+
   return (
     <Tab.Navigator
       initialRouteName="Sessions"
@@ -34,6 +39,17 @@ const AppTabs = () => {
         tabBarLabelStyle: {
           fontSize: 11,
           fontWeight: '600',
+        },
+
+        tabBarBadge:
+          route.name === 'MyBookings' && bookingCount > 0
+            ? bookingCount
+            : undefined,
+
+        tabBarBadgeStyle: {
+          backgroundColor: '#DC2626',
+          color: '#FFFFFF',
+          fontSize: 10,
         },
 
         tabBarIcon: ({ color, size }) => {
