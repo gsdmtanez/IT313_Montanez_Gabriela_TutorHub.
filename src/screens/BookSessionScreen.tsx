@@ -15,8 +15,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import FormField from '@/components/FormField';
 import PrimaryButton from '@/components/PrimaryButton';
+import StatusView from '@/components/StatusView';
 
-import { sessions } from '@/data/sessions';
+import { useSessions } from '@/hooks/useSessions';
 
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/types';
@@ -30,11 +31,12 @@ const BookSessionScreen: React.FC<Props> = ({
   route,
   navigation,
 }) => {
-  const { sessionId } = route.params;
-
-  const session = sessions.find(
-    (item) => item.id === sessionId,
-  );
+  const {
+    sessions,
+    loading: sessionsLoading,
+    error,
+    refreshSessions,
+  } = useSessions();
 
   const [studentId, setStudentId] = useState('');
   const [topic, setTopic] = useState('');
@@ -42,7 +44,11 @@ const BookSessionScreen: React.FC<Props> = ({
   const [studentIdError, setStudentIdError] = useState('');
   const [topicError, setTopicError] = useState('');
 
-  const [loading, setLoading] = useState(false);
+  const [bookingLoading, setBookingLoading] = useState(false);
+
+  const session = sessions.find(
+    (item) => item.id === route.params.sessionId,
+  );
 
   const handleBooking = () => {
     let valid = true;
@@ -50,7 +56,6 @@ const BookSessionScreen: React.FC<Props> = ({
     setStudentIdError('');
     setTopicError('');
 
-    // Student ID validation
     if (!/^\d{10}$/.test(studentId)) {
       setStudentIdError(
         'A student ID must contain exactly 10 digits.',
@@ -58,7 +63,6 @@ const BookSessionScreen: React.FC<Props> = ({
       valid = false;
     }
 
-    // Topic validation
     if (topic.trim().length < 5) {
       setTopicError(
         'Describe the topic in at least 5 characters.',
@@ -70,11 +74,12 @@ const BookSessionScreen: React.FC<Props> = ({
       return;
     }
 
-    setLoading(true);
+    setBookingLoading(true);
 
-    // Stage 1: temporary confirmation only.
-    // Actual Supabase booking will be implemented in Stage 4.
-    setLoading(false);
+    // Temporary confirmation only.
+    // Actual Supabase booking will be implemented later.
+
+    setBookingLoading(false);
 
     Alert.alert(
       'Booking Successful',
@@ -88,13 +93,17 @@ const BookSessionScreen: React.FC<Props> = ({
     );
   };
 
-  if (!session) {
+  if (sessionsLoading) {
+    return <StatusView type="loading" />;
+  }
+
+  if (error || !session) {
     return (
-      <SafeAreaView style={styles.container}>
-        <Text style={styles.errorMessage}>
-          Session not found.
-        </Text>
-      </SafeAreaView>
+      <StatusView
+        type="error"
+        message={error ?? 'Session not found.'}
+        onRetry={refreshSessions}
+      />
     );
   }
 
@@ -169,8 +178,8 @@ const BookSessionScreen: React.FC<Props> = ({
           <PrimaryButton
             title="Book Session"
             onPress={handleBooking}
-            loading={loading}
-            disabled={loading}
+            loading={bookingLoading}
+            disabled={bookingLoading}
             style={styles.submitButton}
           />
         </ScrollView>

@@ -10,7 +10,7 @@ import {
 
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { sessions } from '@/data/sessions';
+import { useSessions } from '@/hooks/useSessions';
 
 import PrimaryButton from '@/components/PrimaryButton';
 import StatusView from '@/components/StatusView';
@@ -29,11 +29,12 @@ const SessionDetailsScreen: React.FC<Props> = ({
   route,
   navigation,
 }) => {
-  const session: TutorSession | undefined =
-    sessions.find(
-      (item) => item.id === route.params.sessionId,
-    );
+  const { sessions, loading, error, refreshSessions } = useSessions();
+  const session = sessions.find(
+    (item) => item.id === route.params.sessionId
+  );
 
+  
   if (!session) {
     return (
       <SafeAreaView style={styles.safeArea}>
