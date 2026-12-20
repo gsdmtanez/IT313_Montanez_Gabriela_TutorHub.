@@ -13,23 +13,18 @@ import {
 
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import {
-  CompositeScreenProps,
-} from '@react-navigation/native';
+import { CompositeScreenProps } from '@react-navigation/native';
 
-import {
-  BottomTabScreenProps,
-} from '@react-navigation/bottom-tabs';
+import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 
-import {
-  NativeStackScreenProps,
-} from '@react-navigation/native-stack';
+import { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import SessionCard from '@/components/SessionCard';
 import FilterChip from '@/components/FilterChip';
 import StatusView from '@/components/StatusView';
 
 import { useSessions } from '@/hooks/useSessions';
+import { useBookings } from '@/hooks/useBookings';
 
 import { AppTabParamList, RootStackParamList } from '@/navigation/types';
 
@@ -66,6 +61,13 @@ const SessionsScreen: React.FC<SessionsScreenProps> = ({
     refreshSessions,
   } = useSessions();
 
+  const { bookings } = useBookings();
+
+  const bookedSessionIds = useMemo(
+    () => new Set(bookings.map((booking) => booking.session_id)),
+    [bookings],
+  );
+
   const search = useFilterStore(
     (state) => state.searchText,
   );
@@ -101,9 +103,11 @@ const SessionsScreen: React.FC<SessionsScreenProps> = ({
   const handleRefresh = async () => {
     setRefreshing(true);
 
-    await refreshSessions();
-
-    setRefreshing(false);
+    try {
+      await refreshSessions();
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   const renderSession = ({
@@ -113,7 +117,7 @@ const SessionsScreen: React.FC<SessionsScreenProps> = ({
   }) => (
     <SessionCard
       session={item}
-      booked={false}
+      booked={bookedSessionIds.has(item.id)}
       onPress={() =>
         navigation.navigate('SessionDetails', {
           sessionId: item.id,
@@ -177,9 +181,9 @@ const SessionsScreen: React.FC<SessionsScreenProps> = ({
     >
       {error ? (
         <StatusView
-            type="error"
-            message={error}
-            onRetry={refreshSessions}
+          type="error"
+          message={error}
+          onRetry={refreshSessions}
         />
       ) : loading && sessions.length === 0 ? (
         <StatusView type="loading" />
