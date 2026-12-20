@@ -1,4 +1,3 @@
-
 import React from 'react';
 
 import { NavigationContainer } from '@react-navigation/native';
@@ -8,6 +7,7 @@ import {
   QueryClientProvider,
 } from '@tanstack/react-query';
 
+import { AuthProvider } from '@/context/AuthContext';
 import RootNavigator from '@/navigation/RootNavigator';
 
 const queryClient = new QueryClient({
@@ -22,9 +22,11 @@ const queryClient = new QueryClient({
 const App = () => {
   return (
     <QueryClientProvider client={queryClient}>
-      <NavigationContainer>
-        <RootNavigator />
-      </NavigationContainer>
+      <AuthProvider>
+        <NavigationContainer>
+          <RootNavigator />
+        </NavigationContainer>
+      </AuthProvider>
     </QueryClientProvider>
   );
 };
