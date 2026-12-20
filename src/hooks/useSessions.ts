@@ -1,48 +1,23 @@
 
-import { useCallback, useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 
 import { getSessions } from '@/services/sessionsApi';
+
 import { TutorSession } from '@/types/tutoring';
 
-type UseSessionsResult = {
-  sessions: TutorSession[];
-  loading: boolean;
-  error: string | null;
-  refreshSessions: () => Promise<void>;
-};
-
-export const useSessions = (): UseSessionsResult => {
-  const [sessions, setSessions] = useState<TutorSession[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const refreshSessions = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-
-      const data = await getSessions();
-
-      setSessions(data);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to load tutoring sessions.',
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    refreshSessions();
-  }, [refreshSessions]);
+export const useSessions = () => {
+  const query = useQuery<TutorSession[], Error>({
+    queryKey: ['sessions'],
+    queryFn: getSessions,
+    staleTime: 1000 * 60 * 5,
+  });
 
   return {
-    sessions,
-    loading,
-    error,
-    refreshSessions,
+    sessions: query.data ?? [],
+    loading: query.isLoading,
+    error: query.error?.message ?? null,
+    refreshSessions: async () => {
+      await query.refetch();
+    },
   };
 };
